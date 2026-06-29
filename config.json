@@ -1,0 +1,44 @@
+{
+  "chain": "avalanche",
+  "lending_protocol": "aave_v3",
+  "collateral_token": "SAVAX",
+  "borrow_token": "WAVAX",
+  "health_factor_lower_bound": "1.2",
+  "health_factor_target": "1.3",
+  "health_factor_upper_bound": "1.4",
+  "health_factor_emergency_soft": "1.15",
+  "health_factor_emergency_hard": "1.1",
+  "resume_threshold": "1.2",
+  "initial_supply_pct_of_collateral_balance": "1.0",
+  "min_resulting_hf_after_borrow": "1.3",
+  "min_action_borrow_token": "0.01",
+  "borrow_when_hf_above_upper": true,
+  "repay_when_hf_below_lower": true,
+  "borrow_or_repay_to_target_hf": true,
+  "avoid_over_repay_above_target": true,
+  "suspend_new_borrows_in_emergency": true,
+  "repay_with_available_borrow_asset": true,
+  "force_action": "",
+  "token_funding": [
+    {
+      "symbol": "sAVAX",
+      "address": "0x2b2c81e08f1af8835a78bb2a90ae924ace0ea4be",
+      "chain": "avalanche",
+      "amount": "5",
+      "amount_type": "usd"
+    },
+    {
+      "symbol": "WAVAX",
+      "address": "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
+      "chain": "avalanche",
+      "amount": "5",
+      "amount_type": "usd"
+    }
+  ],
+  "anvil_funding": {
+    "AVAX": 20,
+    "SAVAX": 200,
+    "0x2b2c81e08f1af8835a78bb2a90ae924ace0ea4be": 200,
+    "WAVAX": 50
+  }
+}
