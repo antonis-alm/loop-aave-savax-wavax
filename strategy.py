@@ -209,39 +209,88 @@ class LendingLoopAaveSAVAXWAVAXStrategy(IntentStrategy):
 
     def _borrow_to_target_intent(self, health: Any, market: MarketSnapshot) -> Intent | None:
         if not self.borrow_or_repay_to_target_hf:
+            logger.info("borrow_guard blocked: borrow_or_repay_to_target_hf disabled")
             return None
 
+        hf = Decimal(str(health.health_factor))
         debt_usd = Decimal(str(health.debt_value_usd))
         target_debt_usd = self._target_debt_usd(health)
-        borrow_usd = target_debt_usd - debt_usd
-        if borrow_usd <= 0:
+        requested_borrow_usd = target_debt_usd - debt_usd
+        if requested_borrow_usd <= 0:
+            logger.info(
+                "borrow_guard blocked: no target debt gap (hf=%s, debt_usd=%s, target_debt_usd=%s)",
+                hf,
+                debt_usd,
+                target_debt_usd,
+            )
             return None
 
         max_borrow_usd = Decimal(str(getattr(health, "max_borrow_usd", Decimal("0"))))
         available_capacity_usd = max(Decimal("0"), max_borrow_usd - debt_usd)
-        borrow_usd = min(borrow_usd, available_capacity_usd)
+        borrow_usd = min(requested_borrow_usd, available_capacity_usd)
         if borrow_usd <= 0:
+            logger.warning(
+                "borrow_guard blocked: no available borrow capacity (hf=%s, debt_usd=%s, max_borrow_usd=%s, requested_borrow_usd=%s, available_capacity_usd=%s)",
+                hf,
+                debt_usd,
+                max_borrow_usd,
+                requested_borrow_usd,
+                available_capacity_usd,
+            )
             return None
 
         try:
             borrow_price = Decimal(str(market.price(self.borrow_token)))
         except (PriceUnavailableError, MarketSnapshotError, ValueError, KeyError):
+            logger.warning(
+                "borrow_guard blocked: price unavailable for %s",
+                self.borrow_token,
+            )
             return None
         if borrow_price <= 0:
+            logger.warning(
+                "borrow_guard blocked: non-positive borrow price for %s (%s)",
+                self.borrow_token,
+                borrow_price,
+            )
             return None
 
-        liquidation_usd = (
-            Decimal(str(health.health_factor)) * debt_usd if debt_usd > 0 else max_borrow_usd
-        )
+        liquidation_usd = hf * debt_usd if debt_usd > 0 else max_borrow_usd
         projected_hf = liquidation_usd / (debt_usd + borrow_usd)
         if projected_hf < self.min_resulting_hf_after_borrow:
+            logger.info(
+                "borrow_guard blocked: projected_hf below minimum (projected_hf=%s, min_resulting_hf_after_borrow=%s, borrow_usd=%s, debt_usd=%s)",
+                projected_hf,
+                self.min_resulting_hf_after_borrow,
+                borrow_usd,
+                debt_usd,
+            )
             return None
 
         borrow_amount = (borrow_usd / borrow_price).quantize(
             Decimal("0.000000000000000001"), rounding=ROUND_DOWN
         )
         if borrow_amount < self.min_action_borrow_token:
+            logger.info(
+                "borrow_guard blocked: borrow amount below minimum action size (borrow_amount=%s, min_action_borrow_token=%s, borrow_usd=%s, borrow_price=%s)",
+                borrow_amount,
+                self.min_action_borrow_token,
+                borrow_usd,
+                borrow_price,
+            )
             return None
+
+        logger.info(
+            "borrow_guard pass: creating borrow intent (hf=%s, debt_usd=%s, target_debt_usd=%s, max_borrow_usd=%s, available_capacity_usd=%s, borrow_usd=%s, borrow_price=%s, borrow_amount=%s)",
+            hf,
+            debt_usd,
+            target_debt_usd,
+            max_borrow_usd,
+            available_capacity_usd,
+            borrow_usd,
+            borrow_price,
+            borrow_amount,
+        )
 
         return Intent.borrow(
             protocol=self.lending_protocol,
